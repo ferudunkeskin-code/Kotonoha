@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<!-- Sayfa yalnızca Claude'a bağlanabilir; anahtar ve konuşma başka hiçbir yere gidemez. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.anthropic.com; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Claude ile sesli sohbet</title>
+<meta name="theme-color" content="#0a5a75">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sohbet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#0b2530;--soft:#48626c;--line:#c4d6dc;--mine:#dff1f5;--field:#fff;--sea:#0a5a75;--act:#ff7a45;--actink:#2a0e02}
+@media(prefers-color-scheme:dark){:root{--bg:#071a22;--ink:#e9f5f8;--soft:#a3bec7;--line:#28505f;--mine:#12394a;--field:#0c2731;--sea:#06384a}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+main{display:grid;height:100dvh;grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+.stage{position:relative;overflow:hidden;background:var(--sea);color:#fff;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
+.stage>*{position:relative}
+#ice{position:absolute;inset:auto 0 0;width:100%;height:46%;display:block}
+h1{font:700 30px/1.1 ui-rounded,system-ui,sans-serif;margin:0}
+#av{margin:auto 0 6px;width:min(330px,42vh);aspect-ratio:1;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;border-radius:50%}
+#av svg{display:block;width:100%;height:100%;overflow:visible}
+#go{background:var(--act);border-color:var(--act);color:var(--actink);min-width:210px;min-height:54px;font-size:20px}
+.dark{background:#06303f;color:#fff;border-color:#4d93aa}
+#say{background:#06303f;color:#fff;border-radius:14px;padding:10px 16px;margin:0 0 14px;max-width:44ch;max-height:8em;overflow:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.row:last-child{margin-bottom:auto}
+button,select,textarea,input{font:inherit;font-size:17px}
+.b{min-height:46px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);font-weight:600;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--act);outline-offset:3px}
+.talk{display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+#log{flex:1;overflow-y:auto;padding:24px clamp(16px,3vw,40px);-webkit-overflow-scrolling:touch}
+#log p{white-space:pre-wrap;overflow-wrap:break-word;margin:0;max-width:66ch}
+.t{margin:0 0 22px}.t b{display:block;font-size:15px;color:var(--soft);font-weight:600}
+.me p{background:var(--mine);border-radius:14px;padding:10px 14px;width:fit-content}
+#note{margin:0;padding:10px clamp(16px,3vw,40px);background:var(--mine);font-size:16px}
+#f{display:flex;gap:10px;padding:12px clamp(16px,3vw,40px) calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+textarea,input,select{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+#box{flex:1;resize:none;height:48px}
+dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);width:min(600px,94vw);max-height:90dvh;overflow:auto;padding:22px}
+dialog::backdrop{background:#021016b0}
+dialog h2{margin:0 0 12px;font-size:24px}
+dialog label{display:block;margin:0 0 16px;font-weight:600}
+dialog>small{margin-top:12px}dialog small{display:block;font-weight:400;color:var(--soft);font-size:15px;line-height:1.4;margin-top:4px}
+#mem{height:110px}
+.n{border-top:1px solid var(--line);padding:12px 0}.n b{display:block}.n span{color:var(--soft);font-size:15px}.n textarea{height:130px;margin:8px 0;font-size:16px;line-height:1.45}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 16px}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.close{background:var(--act);color:var(--actink);border-color:var(--act);margin-top:16px;width:100%}
+@media(max-width:760px),(orientation:portrait){main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(430px,54dvh) minmax(0,1fr)}.talk{height:auto;min-height:0;padding-top:0}#av{width:min(300px,25vh)}h1{font-size:26px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section class="stage" aria-label="Konuşma">
+  <svg id="ice" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+  <h1>Claude ile sesli sohbet</h1>
+  <button id="av" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="-110 -110 220 220">
+    <g id="rays" fill="#ffc29f"></g><circle r="66" fill="#ff7a45"/><ellipse cx="-20" cy="-30" rx="26" ry="15" fill="#ff9a6e" transform="rotate(-24 -20 -30)"/>
+    <g id="face"><ellipse cx="-41" cy="14" rx="10" ry="6" fill="#f2552a"/><ellipse cx="41" cy="14" rx="10" ry="6" fill="#f2552a"/>
+      <g id="eyes"><ellipse class="e" cx="-22" cy="-6" rx="7.5" ry="10.5" fill="#2a0e02"/><ellipse class="e" cx="22" cy="-6" rx="7.5" ry="10.5" fill="#2a0e02"/><circle class="g" cx="-19.5" cy="-10" r="2.6" fill="#fff"/><circle class="g" cx="24.5" cy="-10" r="2.6" fill="#fff"/></g>
+      <g id="lids" fill="none" stroke="#2a0e02" stroke-width="4" stroke-linecap="round"><path d="M-30-5Q-22 2-14-5M14-5Q22 2 30-5"/></g>
+      <g id="brows" fill="none" stroke="#2a0e02" stroke-width="3.5" stroke-linecap="round"><path d="M-30-25Q-22-30-14-26"/><path d="M14-26Q22-30 30-25"/></g>
+      <path id="smile" d="M-15 22Q0 35 15 22" fill="none" stroke="#2a0e02" stroke-width="4.5" stroke-linecap="round"/><g id="mouth"><ellipse id="lip" cy="26" fill="#5a1606"/><ellipse id="tongue" fill="#ff9a8a"/></g></g>
+  </svg></button>
+  <p id="say"></p>
+  <div class="row"><button id="go" class="b" type="button" data-s="off">Sohbeti başlat</button><button id="end" class="b dark" type="button" hidden>Sohbeti bitir</button></div>
+  <div class="row"><button id="note-b" class="b dark" type="button">Hafıza</button><button id="set" class="b dark" type="button">Ayarlar</button></div>
+</section>
+<section class="talk" aria-label="Konuşmanın yazısı">
+  <div id="log" tabindex="0"></div>
+  <p id="note" role="status" hidden></p>
+  <form id="f"><textarea id="box" aria-label="Yazarak söyleyin" placeholder="İsterseniz buraya da yazabilirsiniz"></textarea><button class="b">Gönder</button></form>
+</section>
+</main>
+<dialog id="dlg" aria-labelledby="dt">
+  <h2 id="dt">Ayarlar</h2>
+  <label>Claude API anahtarı<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"><small>Kotonoha'da kullandığınız anahtar olur. Yalnızca bu cihazda saklanır ve yalnızca Anthropic'e gönderilir.</small></label>
+  <div class="two">
+    <label>Susunca yanıtla<select id="wait"><option value="1500">1,5 saniye sonra</option><option value="2500">2,5 saniye sonra</option><option value="4000">4 saniye sonra</option><option value="0">Ben düğmeye basınca</option></select></label>
+    <label>Model<select id="model"><option value="claude-opus-5-6">Claude Opus 5.6</option><option value="claude-sonnet-5-6">Claude Sonnet 5.6 (yarı fiyat)</option></select></label>
+    <label>Türkçe ses<select id="voice"></select></label>
+    <label>Konuşma hızı<select id="rate"><option value="0.9">Yavaş</option><option value="1">Normal</option><option value="1.1">Hızlı</option></select></label>
+  </div>
+  <div class="acts"><button id="test" class="b" type="button">Sesi dene</button><button id="copy" class="b" type="button">Konuşmayı kopyala</button><button id="wipe" class="b" type="button">Konuşmayı sil</button></div>
+  <button id="close" class="b close" type="button">Kaydet ve kapat</button>
+</dialog>
+<dialog id="mdl" aria-labelledby="mt">
+  <h2 id="mt">Hafıza</h2>
+  <label>Hep aklımda kalsın dedikleriniz<textarea id="mem" placeholder="Örneğin: Fizikçiyim, felsefe konuşmayı severim."></textarea></label>
+  <p id="mstat" role="status"></p>
+  <div id="notes"></div>
+  <div class="acts"><button id="sum" class="b" type="button">Bu sohbeti şimdi özetle</button><button id="save" class="b" type="button">Yedek al</button><button id="load" class="b" type="button">Yedekten yükle</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+  <small>Hafıza yalnızca bu cihazda durur. Yedekte API anahtarı bulunmaz.</small>
+  <button id="mclose" class="b close" type="button">Kapat</button>
+</dialog>
+<script>
+{
+const $ = id => document.getElementById(id);
+const go = $("go"), av = $("av"), mdl = $("mdl"), say = $("say"), log = $("log"), box = $("box"), dlg = $("dlg");
+
+// ---------- cihazdaki kayıt ----------
+const KEY_S = "sohbet-ayar", KEY_T = "sohbet-mesajlar";
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { note("Cihazda yer kalmadı, kaydedilemedi. Ayarlardan konuşmayı kopyalayın."); return false; } };
+const cfg = { key: "", wait: "2500", model: "claude-opus-5-6", voice: "", rate: "1", ...read(KEY_S, {}) };
+let turns = read(KEY_T, []);
+if (!Array.isArray(turns)) turns = [];
+// Hafıza: elle yazılan not + her sohbetin özeti. upTo: ilk kaç mesaj özetlendi. Özetler üst üste eklenir, eskisi yeniden yazılmaz.
+const KEY_M = "sohbet-hafiza", mem = { text: "", notes: [], upTo: 0, ...read(KEY_M, {}) };
+
+// ---------- görünüm ----------
+// off: kapalı · listening: dinliyor · thinking: yanıt bekleniyor · speaking: Claude konuşuyor
+let S = "off";
+const LABEL = { off: "Sohbeti başlat", listening: "Bitirdim, yanıtla", thinking: "Vazgeç", speaking: "Söz al" };
+function state(s, text) {
+  S = s; go.dataset.s = s; go.textContent = LABEL[s]; $("end").hidden = s === "off";
+  if (text !== undefined) say.textContent = text;
+  ice();
+}
+const OFF_TEXT = "Bana dokunun, sonra karşılıklı konuşalım.";
+function note(t) { $("note").textContent = t || ""; $("note").hidden = !t; }
+function bubble(role, text) {
+  $("empty")?.remove();
+  const d = document.createElement("div"), b = document.createElement("b"), p = document.createElement("p");
+  d.className = role === "user" ? "t me" : "t"; b.textContent = role === "user" ? "Siz" : "Claude"; p.textContent = text;
+  d.append(b, p); log.append(d); log.scrollTop = log.scrollHeight;
+  return p;
+}
+function empty() { const p = document.createElement("p"); p.id = "empty"; p.textContent = "Konuştuklarınız burada yazıya dökülür."; log.append(p); }
+function push(role, text) { turns.push({ role, text, at: Date.now() }); write(KEY_T, turns); ice(); }
+// Her söz buzula bir katman ekler.
+function ice() {
+  const n = Math.min(turns.length, 22) + 3, h = 300 / (n + 1), amp = S === "listening" ? 14 : S === "speaking" ? 9 : 5;
+  const c = ["#2f8fab", "#8fd0e0", "#d9f2f7", "#5fb3c9", "#ffffff"]; let o = "";
+  for (let i = 0; i < n; i++) {
+    const a = j => (312 - (n - i) * h + Math.sin(i * 1.7 + j * 1.3) * amp).toFixed(1);
+    o += `<path fill="${c[i % 5]}" d="M0 ${a(0)}C100 ${a(1)} 200 ${a(2)} 300 ${a(3)}S500 ${a(4)} 600 ${a(5)}V300H0Z"/>`;
+  }
+  $("ice").innerHTML = o;
+}
+
+// ---------- avatar ----------
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+$("rays").innerHTML = Array.from({ length: 12 }, (_, i) => `<rect x="-7" y="-100" width="14" height="${i % 2 ? 40 : 46}" rx="7" transform="rotate(${i * 30})"/>`).join("");
+const MOUTH = { a: [15, 13], e: [16, 9], ı: [13, 6], i: [15, 5], o: [9, 11], ö: [8, 10], u: [7, 7], ü: [6, 6] };
+let talk = null, mw = 14, mh = 0, blinkAt = 2000, lastFrame = 0;      // talk: {seq, t0} o an söylenen cümle
+function mouthFor(text) { return [...text.toLocaleLowerCase("tr-TR")].map(c => MOUTH[c] || (/[.,!?…;:]/.test(c) ? [12, 0] : /[bmp]/.test(c) ? [12, 0] : /\s/.test(c) ? [12, 2] : [12, 3])); }
+function draw(t) {
+  requestAnimationFrame(draw);
+  if (t - lastFrame < 33) return; lastFrame = t;
+  let target = [14, 0];
+  if (talk) target = talk.seq[Math.floor((t - talk.t0) / 1000 * 14 * +cfg.rate)] || [12, 2 + 3 * Math.abs(Math.sin(t / 130))];
+  mw += (target[0] - mw) * .5; mh += (target[1] - mh) * .5;
+  const openM = mh > 1.2;
+  $("mouth").style.display = openM ? "" : "none"; $("smile").style.display = openM ? "none" : "";
+  $("lip").setAttribute("rx", mw.toFixed(1)); $("lip").setAttribute("ry", mh.toFixed(1));
+  const tg = $("tongue"); tg.setAttribute("rx", (mw * .55).toFixed(1)); tg.setAttribute("ry", Math.max(0, mh * .35).toFixed(1)); tg.setAttribute("cy", (26 + mh * .55).toFixed(1));
+  const asleep = S === "off"; if (t > blinkAt + 140) blinkAt = t + 2200 + Math.random() * 3000;
+  const shut = asleep || t > blinkAt;
+  $("eyes").style.display = shut ? "none" : ""; $("lids").style.display = shut ? "" : "none";
+  const m = calm ? 0 : 1, th = S === "thinking", li = S === "listening";
+  $("eyes").setAttribute("transform", th ? `translate(${(5 * Math.sin(t / 900) * m).toFixed(1)} -6)` : li ? "scale(1.06)" : "");
+  $("brows").setAttribute("transform", `translate(0 ${th ? -5 : li ? -4 : asleep ? 4 : 0})`);
+  $("face").setAttribute("transform", `rotate(${((li ? 5 : th ? -5 : 0) + 1.5 * Math.sin(t / 1100) * m).toFixed(1)})`);
+  const pulse = 1 + m * (li ? .07 * Math.sin(t / 260) : talk ? .012 * mh : .015 * Math.sin(t / 1400));
+  $("rays").setAttribute("transform", `rotate(${(m * t / (th ? 25 : 160) % 360).toFixed(1)}) scale(${(asleep ? .92 * pulse : pulse).toFixed(3)})`);
+}
+requestAnimationFrame(draw);
+
+// ---------- hoparlör ----------
+const synth = window.speechSynthesis || null;
+let queue = [], utter = null, micAt = 0, primedAt = 0, actx = null, voiceTrouble = 0;
+const trVoices = () => (synth?.getVoices() || []).filter(v => /^tr/i.test(v.lang));
+function fillVoices() {
+  const s = $("voice"); s.replaceChildren(new Option("Kendiliğinden", ""));
+  for (const v of trVoices()) s.append(new Option(v.name, v.voiceURI));
+  s.value = cfg.voice; if (s.selectedIndex < 0) s.value = "";
+}
+synth?.addEventListener?.("voiceschanged", fillVoices);
+// iPad ses çıkarmaya ancak dokunuş sırasında izin verir; her dokunuşta kilidi açık tutuyoruz.
+function unlock() {
+  if (!synth || Date.now() - primedAt < 20e3) return;
+  primedAt = Date.now();
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; actx ||= new AC(); actx.resume?.();
+    const src = actx.createBufferSource(); src.buffer = actx.createBuffer(1, 1, 22050); src.connect(actx.destination); src.start(0);
+  } catch (e) { /* olmazsa sorun değil */ }
+  if (!synth.speaking && !synth.pending) { const u = new SpeechSynthesisUtterance(" "); u.lang = "tr-TR"; u.volume = 0; synth.speak(u); }
+}
+function hush() { queue = []; utter = null; talk = null; synth?.cancel(); }
+function speakNext(onIdle) {
+  if (utter) return;
+  const text = queue.shift();
+  if (text === undefined) { onIdle(); return; }
+  if (!synth) { speakNext(onIdle); return; }
+  const start = attempt => {
+    const u = new SpeechSynthesisUtterance(text); let began = false;
+    const mine = () => utter === u, done = () => { if (mine()) { utter = null; talk = null; speakNext(onIdle); } };
+    const v = trVoices().find(v => v.voiceURI === cfg.voice) || trVoices()[0]; if (v) u.voice = v;
+    u.lang = "tr-TR"; u.rate = +cfg.rate; u.onstart = () => { if (!mine()) return; began = true; talk = { seq: mouthFor(text), t0: performance.now() }; voiceTrouble = 0; }; u.onend = done; u.onerror = done;
+    utter = u; synth.resume(); synth.speak(u);
+    // iPad bazen cümleyi yutar: başlamadıysa bir kez daha dene, yine olmazsa takılıp kalma.
+    setTimeout(() => {
+      if (!mine() || began || (synth.speaking && !synth.pending)) return;
+      utter = null; synth.cancel();
+      if (!attempt) { const hold = utter = {}; setTimeout(() => { if (utter === hold) start(1); }, 180); }
+      else { if (++voiceTrouble > 1) note("Ses çıkmıyor. iPad'in sesini ve sessiz kipini kontrol edip Ayarlar'dan «Sesi dene»ye basın."); speakNext(onIdle); }
+    }, 1200);
+  };
+  const wait = micAt + 800 - Date.now();      // mikrofondan hoparlöre geçiş payı
+  if (wait > 0) { const hold = utter = {}; setTimeout(() => { if (utter === hold) start(0); }, wait); } else start(0);
+}
+
+// ---------- yanıtı cümle cümle okutma ----------
+let run = 0, said = 0, done = true;
+function feed(all, final, my) {
+  for (;;) {
+    const rest = all.slice(said); let cut = -1; const min = said ? 90 : 25;
+    const re = /(?:[\p{L}\d]{2}[»”")]?[.!?…]+[»”")]?|\n)(?=\s)/gu; let m;
+    while ((m = re.exec(rest))) { const e = m.index + m[0].length; if (e >= min) { cut = e; break; } }
+    if (cut < 0 && final) cut = rest.length;
+    if (cut <= 0) break;
+    const part = rest.slice(0, cut).replace(/[*_#`]+/g, "").trim(); said += cut;
+    if (part) queue.push(part);
+  }
+  speakNext(() => { if (my === run && done && S === "speaking") listen(); });
+}
+
+// ---------- mikrofon ----------
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, heard = "", quiet = 0, idle = 0, fails = 0, lock = null;
+// iPad sözü parçalara böler, bazen de baştan tekrar verir; tek metne çevir.
+function join(results) {
+  let text = "";
+  for (const r of results) {
+    let t = (r[0]?.transcript || "").trim(); if (!t) continue;
+    if (text && t.startsWith(text)) { text = t; continue; }
+    if (text && !/[.!?…]$/.test(text)) t = t.charAt(0).toLocaleLowerCase("tr-TR") + t.slice(1);
+    text = text ? text + " " + t : t;
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+function micOff() { const r = rec; rec = null; clearTimeout(quiet); clearTimeout(idle); if (r) { micAt = Date.now(); try { r.abort(); } catch (e) { /* */ } } }
+function micOn(base) {
+  const r = rec = new Rec(); r.lang = "tr-TR"; r.continuous = true; r.interimResults = true;
+  r.onresult = e => {
+    if (rec !== r) return;
+    const t = join(e.results); if (!t) return;
+    fails = 0; clearTimeout(idle); heard = base ? base + " " + t : t; say.textContent = heard; say.scrollTop = say.scrollHeight;
+    clearTimeout(quiet); if (+cfg.wait) quiet = setTimeout(commit, +cfg.wait);
+  };
+  r.onerror = e => {
+    if (rec !== r) return;
+    if (e.error === "not-allowed") stop("Mikrofon izni verilmedi. Sayfayı yenileyip izin verin.");
+    else if (e.error === "service-not-allowed") stop("Konuşma tanıma kapalı. iPad'de Ayarlar, Genel, Klavye bölümünden Dikte'yi açın.");
+    else if (e.error === "network") stop("Konuşma tanıma için internet gerekiyor.");
+  };
+  r.onend = () => {                            // iPad dinlemeyi sık sık kendisi keser: kaldığı yerden sürdür
+    if (rec !== r) return; rec = null; micAt = Date.now();
+    if (S !== "listening") return;
+    if (!heard && ++fails > 10) { stop("Mikrofon art arda kapandı. Yeniden başlatmayı deneyin."); return; }
+    setTimeout(() => { if (S === "listening" && !rec && !document.hidden) micOn(heard); }, 250 * Math.min(fails + 1, 4));
+  };
+  try { r.start(); } catch (e) { r.onend(); }
+}
+function listen() {
+  micOff(); heard = ""; fails = 0; state("listening", "Dinliyorum…"); micOn("");
+  idle = setTimeout(() => stop("Bir süredir ses gelmedi, mikrofonu kapattım."), 3 * 60e3);
+}
+function commit() {
+  if (S !== "listening") return;
+  const t = heard.trim(); if (!t) { say.textContent = "Henüz bir şey duymadım, dinliyorum…"; return; }
+  micOff(); ask(t, true);
+}
+function stop(text = OFF_TEXT) { cutAnswer(); micOff(); if (heard && S === "listening") box.value = heard; heard = ""; state("off", text); try { lock?.release(); } catch (e) { /* */ } lock = null; remember(); }
+async function awake() { try { lock ||= await navigator.wakeLock?.request("screen"); lock?.addEventListener("release", () => { lock = null; }); } catch (e) { /* */ } }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (S === "listening") { clearTimeout(quiet); const r = rec; rec = null; try { r?.abort(); } catch (e) { /* */ } } }
+  else { primedAt = 0; if (S !== "off") awake(); if (S === "listening" && !rec) micOn(heard); }
+});
+
+// ---------- Claude ----------
+const system = () => `Sen Claude'sun ve bir kişiyle SESLİ sohbet ediyorsun. Sözlerin yüksek sesle okunacak.
+- Türkçe konuş. Kişiye "hocam" diye ve "siz" diliyle hitap et, ama her cümlede tekrarlama.
+- Konuşur gibi yaz: akıcı, sıcak, açık cümleler. Genellikle 3 ile 7 cümle; ayrıntı istenirse daha uzun.
+- Biçim işareti, madde imi, başlık, emoji ya da bağlantı kullanma. Formülleri sözle söyle.
+- Kişinin sözleri konuşma tanımadan geliyor, yanlış duyulmuş sözcükler olabilir. Bağlamdan anla; anlam gerçekten belirsizse kısaca sor.
+- Dürüst ol: katılmadığında nedenini söyle, bilmediğine bilmiyorum de, övgüyle doldurma. Her yanıtı soruyla bitirmek zorunda değilsin.
+Bugün ${new Date().toLocaleDateString("tr-TR", { dateStyle: "long" })}.${memoryText()}`;
+function memoryText() {
+  let o = "";
+  if (mem.text.trim()) o += "\n\nKişinin hep aklında kalsın dedikleri:\n" + mem.text.trim();
+  if (mem.notes.length) {
+    o += "\n\nÖnceki sohbetlerinizin özetleri, eskiden yeniye. Bunları hatırlıyorsun; yeri geldikçe üzerine ekle, ama kendiliğinden baştan anlatma. Özette olmayanı hatırlıyormuş gibi yapma:";
+    mem.notes.forEach((n, i) => { o += `\n\n[${day(n.at)}] ${n.title}` + (i >= mem.notes.length - 60 ? "\n" + n.text : ""); });
+  }
+  return o;
+}
+const day = at => new Date(at).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+// Özetlenmiş mesajlar yeniden gönderilmez; yalnızca son birkaçı, söz kopmasın diye.
+function history() {
+  const from = Math.max(0, mem.upTo - 6), out = [];
+  for (const t of turns.slice(from)) {
+    if (!out.length && t.role !== "user") continue;
+    if (out.at(-1)?.role === t.role) out.at(-1).content += "\n\n" + t.text; else out.push({ role: t.role, content: t.text });
+  }
+  return out;
+}
+const cleanKey = k => String(k || "").replace(/[^\x21-\x7e]/g, "");
+class Oops extends Error {}
+async function claude(body, onText, signal) {
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal, headers: {
+      "content-type": "application/json", "x-api-key": cfg.key, "anthropic-version": "2026-10-21",
+      "anthropic-beta": "server-side-fallback-2026-07-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: cfg.model, max_tokens: 8000, stream: true, fallbacks: "default", ...body }) });
+  } catch (e) { if (signal?.aborted) throw e; throw new Oops("İnternete ulaşılamadı."); }
+  if (!res.ok) {
+    const m = (await res.json().catch(() => null))?.error?.message || res.statusText;
+    throw new Oops(res.status === 401 ? "API anahtarı kabul edilmedi. Ayarlardan yeniden yapıştırın."
+      : res.status === 429 ? "Kullanım sınırına takıldık. Biraz bekleyip yeniden deneyin."
+      : res.status === 529 ? "Claude şu an çok yoğun. Biraz sonra yeniden deneyin." : `Claude hata verdi (${res.status}): ${m}`);
+  }
+  const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "", text = "", why = "";
+  for (;;) {
+    const { value, done } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true }); const lines = buf.split("\n"); buf = lines.pop();
+    for (const l of lines) {
+      if (!l.startsWith("data:")) continue;
+      const d = JSON.parse(l.slice(5));
+      if (d.type === "content_block_delta" && d.delta.type === "text_delta") onText(text += d.delta.text);
+      else if (d.type === "message_delta") why = d.delta.stop_reason || why;
+      else if (d.type === "error") throw new Oops("Bağlantı yanıtın ortasında kesildi.");
+    }
+  }
+  if (why === "refusal") throw new Oops("Claude buna yanıt vermedi. Başka türlü sormayı deneyin.");
+  if (!why || why === "schema_enforcement_failed") throw new Oops("Bağlantı yanıtın ortasında kesildi.");
+  if (!text.trim()) throw new Oops("Boş yanıt geldi. Yeniden deneyin.");
+  return text;
+}
+
+// ---------- hafıza: sohbeti özetle ----------
+let busy = false, epoch = 0;
+const fresh = () => turns.slice(mem.upTo).filter(t => t.role === "user").length;
+async function remember(min = 2) {
+  if (busy || !cfg.key || fresh() < min) return false;
+  busy = true; const my = epoch, end = turns.length, part = turns.slice(mem.upTo, end), at = part.at(-1).at;
+  $("mstat").textContent = "Sohbet özetleniyor…";
+  try {
+    const raw = await claude({ output_config: { effort: "low", format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["baslik", "ozet"], properties: { baslik: { type: "string" }, ozet: { type: "string" } } } } },
+      messages: [{ role: "user", content: `Aşağıda bir kişiyle Claude'un sesli sohbeti var. Claude bir sonraki sohbette bunu hatırlayıp üzerine ekleyecek; onun için Türkçe bir hafıza notu yaz.
+baslik: konuyu söyleyen en çok 8 sözcük.
+ozet: en çok 220 sözcük, düz yazı. Kişinin savunduğu düşünceleri ve verdiği örnekleri, Claude'un karşı görüşlerini, nerede anlaştıklarını, kişinin kendisi hakkında söylediklerini ve açık kalan soruları yaz. Kimin ne dediğini karıştırma, konuşmada olmayan bir şey ekleme.
+${mem.notes.length ? "\nDaha önceki notların başlıkları (yinelemek gerekmez): " + mem.notes.slice(-30).map(n => n.title).join("; ") + "\n" : ""}
+<sohbet>
+${part.map(t => (t.role === "user" ? "Kişi: " : "Claude: ") + t.text).join("\n\n")}
+</sohbet>` }] }, () => {});
+    const d = JSON.parse(raw); if (my !== epoch) return false;
+    if (!String(d.ozet || "").trim()) throw new Oops("Boş özet geldi.");
+    mem.notes.push({ at, title: String(d.baslik || "Sohbet"), text: String(d.ozet) }); mem.upTo = end;
+    if (!write(KEY_M, mem)) return false;
+    $("mstat").textContent = "Özetlendi ve hafızaya eklendi."; showNotes(); if (S === "off") note("Bu sohbeti hafızama aldım: " + mem.notes.at(-1).title);
+    return true;
+  } catch (e) { $("mstat").textContent = "Özetlenemedi, konuşma duruyor. " + (e instanceof Oops ? e.message : "") + " Sonra yeniden deneyeceğim."; return false; }
+  finally { busy = false; }
+}
+
+let ctl = null, partial = "", waitBubble = null, aloud = true;
+function cutAnswer() {                          // süren yanıtı kes; söylenen kısmı sakla
+  if (S !== "thinking" && S !== "speaking") return;
+  run++; ctl?.abort(); hush();
+  if (!done) { if (partial) push("assistant", partial); else waitBubble?.parentNode.remove(); done = true; }
+}
+async function ask(text, voice) {
+  if (!cfg.key) { box.value = text; stop("Önce API anahtarınızı girin."); openSettings(); return; }
+  const my = ++run; hush(); said = 0; done = false; partial = ""; aloud = voice; note("");
+  push("user", text); bubble("user", text);
+  const p = waitBubble = bubble("assistant", "Düşünüyorum…");
+  state("thinking", "Düşünüyorum…"); ctl = new AbortController();
+  try {
+    const full = await claude({ output_config: { effort: "low" }, cache_control: { type: "ephemeral" }, system: system(), messages: history() }, t => {
+      if (my !== run) return;
+      const low = log.scrollHeight - log.scrollTop - log.clientHeight < 90; partial = t; p.textContent = t; if (low) log.scrollTop = log.scrollHeight;
+      if (S === "thinking") state("speaking", aloud ? "Claude konuşuyor." : "Claude yazıyor.");
+      if (aloud) feed(t, false, my);
+    }, ctl.signal);
+    if (my !== run) return;
+    push("assistant", full); done = true;
+    if (turns.length - mem.upTo > 80) remember();   // çok uzun sohbette ara özet
+    if (aloud) feed(full, true, my); else state("off", OFF_TEXT);
+  } catch (e) {
+    if (my !== run) return;
+    run++; done = true; hush(); if (partial) push("assistant", partial); else p.parentNode.remove();
+    const msg = e instanceof Oops ? e.message : "Beklenmeyen bir hata oldu. Yeniden deneyin."; note(msg); state("off", msg); lock?.release?.().catch(() => {});
+  }
+}
+
+// ---------- düğmeler ----------
+addEventListener("pointerdown", unlock, true);
+function press() {
+  unlock();
+  if (S === "listening") return commit();
+  if (!Rec) { state("off", "Bu tarayıcı konuşma tanımıyor. iPad'de Safari ile açın."); return; }
+  if (!cfg.key) return openSettings();
+  if (S === "thinking" || S === "speaking") cutAnswer();
+  note(""); awake(); listen();
+}
+go.onclick = av.onclick = press;
+$("end").onclick = () => stop();
+document.addEventListener("keydown", e => { if (e.code === "Space" && !e.repeat && !dlg.open && !mdl.open && !e.target.closest("button,textarea,input,select")) { e.preventDefault(); press(); } });
+$("f").onsubmit = e => { e.preventDefault(); const t = box.value.trim(); if (!t) return; const v = S !== "off"; box.value = ""; heard = ""; cutAnswer(); micOff(); ask(t, v); };
+box.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("f").requestSubmit(); } };
+
+// ---------- ayarlar ----------
+const FIELDS = ["key", "wait", "model", "rate", "voice"];
+function openSettings() { if (S !== "off") stop(); fillVoices(); for (const f of FIELDS) if (f !== "voice") $(f).value = cfg[f]; dlg.showModal(); }
+function keep() { for (const f of FIELDS) cfg[f] = $(f).value; cfg.key = cleanKey(cfg.key); write(KEY_S, cfg); }
+$("set").onclick = openSettings;
+$("close").onclick = () => { keep(); dlg.close(); };
+dlg.addEventListener("close", () => { keep(); hush(); });
+$("test").onclick = () => { keep(); hush(); queue = ["Merhaba hocam, sesim böyle geliyor."]; speakNext(() => {}); };
+$("copy").onclick = async () => {
+  const b = $("copy"), t = turns.map(t => (t.role === "user" ? "Ben: " : "Claude: ") + t.text).join("\n\n");
+  try { await navigator.clipboard.writeText(t); b.textContent = "Kopyalandı"; } catch (e) { b.textContent = "Kopyalanamadı"; }
+  setTimeout(() => { b.textContent = "Konuşmayı kopyala"; }, 2000);
+};
+let sure = 0;
+$("wipe").onclick = () => {
+  const b = $("wipe"); clearTimeout(sure);
+  if (b.dataset.sure) { delete b.dataset.sure; turns = []; write(KEY_T, turns); epoch++; mem.upTo = 0; write(KEY_M, mem); log.replaceChildren(); empty(); ice(); b.textContent = "Silindi"; }
+  else { b.dataset.sure = 1; b.textContent = "Emin misiniz? Yeniden basın"; }
+  sure = setTimeout(() => { delete b.dataset.sure; b.textContent = "Konuşmayı sil"; }, 4000);
+};
+
+// ---------- hafıza penceresi ----------
+function showNotes() {
+  const box = $("notes"); box.replaceChildren();
+  for (const n of [...mem.notes].reverse()) {
+    const d = document.createElement("div"), b = document.createElement("b"), w = document.createElement("span"), t = document.createElement("textarea"), x = document.createElement("button");
+    d.className = "n"; b.textContent = n.title; w.textContent = day(n.at); t.value = n.text; t.setAttribute("aria-label", "Özet: " + n.title);
+    t.onchange = () => { n.text = t.value; write(KEY_M, mem); };
+    x.type = "button"; x.className = "b"; x.textContent = "Bu özeti sil";
+    x.onclick = () => { if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = "Emin misiniz? Yeniden basın"; return; } mem.notes.splice(mem.notes.indexOf(n), 1); write(KEY_M, mem); d.remove(); };
+    d.append(b, w, t, x); box.append(d);
+  }
+  if (!mem.notes.length) { const p = document.createElement("p"); p.textContent = "Henüz özet yok. Bir sohbeti bitirdiğinizde özeti buraya eklenir; yanlış hatırladığım yeri düzeltebilirsiniz."; box.append(p); }
+}
+$("note-b").onclick = () => { if (S !== "off") stop(); $("mem").value = mem.text; if (!busy) $("mstat").textContent = ""; showNotes(); mdl.showModal(); };
+$("mem").onchange = () => { mem.text = $("mem").value; write(KEY_M, mem); };
+$("mclose").onclick = () => mdl.close();
+$("sum").onclick = async () => { if (busy) return; if (!fresh()) { $("mstat").textContent = "Özetlenecek yeni konuşma yok."; return; } if (!cfg.key) { $("mstat").textContent = "Önce Ayarlar'dan API anahtarınızı girin."; return; } await remember(1); };
+$("save").onclick = async () => {
+  const f = new File([JSON.stringify({ sohbet: 1, text: mem.text, notes: mem.notes, upTo: mem.upTo, turns }, null, 1)], `sohbet-yedek-${new Date().toLocaleDateString("sv")}.json`, { type: "application/json" });
+  try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+};
+$("load").onclick = () => $("file").click();
+$("file").onchange = async () => {           // yedek var olanın üzerine yazmaz, eksik olanı ekler
+  const f = $("file").files[0]; $("file").value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.sohbet !== 1 || !Array.isArray(d.notes)) throw 0;
+    const add = d.notes.filter(n => n && typeof n.text === "string" && Number.isFinite(n.at) && !mem.notes.some(m => m.at === n.at)).map(n => ({ at: n.at, title: String(n.title || "Sohbet"), text: n.text }));
+    mem.notes = [...mem.notes, ...add].sort((a, b) => a.at - b.at);
+    if (typeof d.text === "string" && d.text.trim() && !mem.text.includes(d.text.trim())) mem.text = (mem.text + "\n" + d.text).trim();
+    if (!turns.length && Array.isArray(d.turns)) {
+      turns = d.turns.filter(t => t && typeof t.text === "string" && /^(user|assistant)$/.test(t.role)); mem.upTo = Math.min(turns.length, Math.max(0, d.upTo | 0));
+      write(KEY_T, turns); for (const t of turns.slice(-200)) bubble(t.role, t.text); ice();
+    }
+    if (write(KEY_M, mem)) $("mstat").textContent = `Yüklendi: ${add.length} özet eklendi.`; $("mem").value = mem.text; showNotes();
+  } catch (e) { $("mstat").textContent = "Bu dosya bir sohbet yedeği değil."; }
+};
+
+// ---------- açılış ----------
+for (const t of turns.slice(-200)) bubble(t.role, t.text);
+if (!turns.length) empty();
+state("off", cfg.key ? OFF_TEXT : "İlk kullanımda API anahtarınızı bir kez girmeniz gerekiyor.");
+if (!cfg.key) openSettings(); else remember();   // geçen sefer özetlenmeden kapandıysa
+}
+</script>
+</body>
+</html>
